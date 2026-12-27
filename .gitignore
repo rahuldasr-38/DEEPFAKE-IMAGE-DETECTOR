@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Runtime uploads
+static/uploads/*
+!static/uploads/.gitkeep
+
+# Local dataset (4,251 image files; not committed)
+dataset/
+
+# Environment & OS files
+.env
+.DS_Store
+Thumbs.db
+*.log

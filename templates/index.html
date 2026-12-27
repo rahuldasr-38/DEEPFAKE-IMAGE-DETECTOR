@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deepfake Image Detector</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-hover: #273449;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --real: #22c55e;
+      --real-bg: rgba(34, 197, 94, 0.14);
+      --fake: #ef4444;
+      --fake-bg: rgba(239, 68, 68, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.94rem;
+      margin-bottom: 22px;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 28px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .dropzone p {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-top: 8px;
+    }
+
+    .dropzone strong {
+      color: var(--accent);
+    }
+
+    .dropzone .formats {
+      font-size: 0.8rem;
+      margin-top: 6px;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .preview-wrap {
+      margin-top: 18px;
+      display: none;
+      text-align: center;
+    }
+
+    .preview-wrap img {
+      max-width: 100%;
+      max-height: 280px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      object-fit: contain;
+      background: #0b1120;
+    }
+
+    .file-name {
+      margin-top: 8px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 18px;
+      padding: 12px 16px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: #0b1120;
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    button:hover:not(:disabled) {
+      background: #7dd3fc;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .result-box {
+      margin-top: 20px;
+      padding: 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: none;
+    }
+
+    .result-box.real {
+      display: block;
+      background: var(--real-bg);
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+
+    .result-box.fake {
+      display: block;
+      background: var(--fake-bg);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .result-box.real .badge {
+      color: var(--real);
+    }
+
+    .result-box.fake .badge {
+      color: var(--fake);
+    }
+
+    .confidence-text {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .bar-bg {
+      height: 10px;
+      background: rgba(15, 23, 42, 0.7);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .result-box.real .bar-fill {
+      background: var(--real);
+    }
+
+    .result-box.fake .bar-fill {
+      background: var(--fake);
+    }
+
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .error {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(11, 17, 32, 0.3);
+      border-top-color: #0b1120;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Deepfake Image Detector</h1>
+    <p class="subtitle">Upload an image to classify it as <strong>Real</strong> or <strong>Fake</strong> using the EfficientNetB0 model.</p>
+
+    <label class="dropzone" id="dropzone" for="imageInput">
+      <div><strong>Click to upload</strong> or drag and drop an image</div>
+      <p class="formats">PNG, JPG, JPEG, WEBP, or BMP (max 16 MB)</p>
+      <input type="file" id="imageInput" accept=".png,.jpg,.jpeg,.webp,.bmp,image/*" />
+    </label>
+
+    <div class="preview-wrap" id="previewWrap">
+      <img id="previewImg" alt="Selected image preview" />
+      <div class="file-name" id="fileName"></div>
+    </div>
+
+    <button id="analyzeBtn" disabled>Analyze Image</button>
+
+    <div class="error" id="errorBox"></div>
+
+    <section class="result-box" id="resultBox" aria-live="polite">
+      <div class="result-header">
+        <span class="badge" id="resultLabel"></span>
+        <span class="confidence-text" id="confidenceText"></span>
+      </div>
+      <div class="bar-bg">
+        <div class="bar-fill" id="barFill" style="width: 0%;"></div>
+      </div>
+      <div class="meta">
+        <span>Raw score: <strong id="rawScore"></strong></span>
+        <span>Threshold: <strong id="thresholdVal">{{ threshold }}</strong></span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const dropzone = document.getElementById("dropzone");
+    const imageInput = document.getElementById("imageInput");
+    const previewWrap = document.getElementById("previewWrap");
+    const previewImg = document.getElementById("previewImg");
+    const fileName = document.getElementById("fileName");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const errorBox = document.getElementById("errorBox");
+    const resultBox = document.getElementById("resultBox");
+    const resultLabel = document.getElementById("resultLabel");
+    const confidenceText = document.getElementById("confidenceText");
+    const barFill = document.getElementById("barFill");
+    const rawScore = document.getElementById("rawScore");
+    const thresholdVal = document.getElementById("thresholdVal");
+
+    let selectedFile = null;
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+      resultBox.className = "result-box";
+    }
+
+    function clearMessages() {
+      errorBox.style.display = "none";
+      resultBox.className = "result-box";
+    }
+
+    function handleFile(file) {
+      clearMessages();
+      if (!file) return;
+      selectedFile = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        previewWrap.style.display = "block";
+        fileName.textContent = file.name;
+        analyzeBtn.disabled = false;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    imageInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (file) {
+        handleFile(file);
+      }
+    });
+
+    analyzeBtn.addEventListener("click", async () => {
+      if (!selectedFile) return;
+      clearMessages();
+      analyzeBtn.disabled = true;
+      analyzeBtn.innerHTML = '<span class="spinner"></span>Analyzing...';
+
+      const formData = new FormData();
+      formData.append("image", selectedFile);
+
+      try {
+        const res = await fetch("/upload", { method: "POST", body: formData });
+        const data = await res.json();
+
+        if (!res.ok) {
+          showError(data.error || "Failed to analyze image.");
+          return;
+        }
+
+        const isReal = data.result === "Real";
+        const pct = Math.round(data.confidence * 1000) / 10;
+
+        resultLabel.textContent = isReal ? "Likely Real" : "Likely Fake";
+        confidenceText.textContent = `${pct.toFixed(1)}% confidence`;
+        barFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+        rawScore.textContent = Number(data.raw_prediction).toFixed(4);
+        thresholdVal.textContent = Number(data.threshold).toFixed(2);
+        resultBox.className = `result-box ${isReal ? "real" : "fake"}`;
+
+        if (data.image_url) {
+          previewImg.src = data.image_url;
+        }
+      } catch (_err) {
+        showError("Could not connect to the server.");
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Analyze Image";
+      }
+    });
+  </script>
+</body>
+</html>
